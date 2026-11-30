@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { spatialHorrorAudio } from './audio/spatialHorrorAudio';
 import { GameHud } from './components/GameHud';
+import { LastTransmission404 } from './components/LastTransmission404';
 import {
   GamePhase,
   HorrorWorldState,
@@ -32,6 +33,21 @@ function getRequestedRouteInfo(): { pathname: string; isMissingRoute: boolean } 
 
 export default function App() {
   const { pathname: requestedPath, isMissingRoute } = getRequestedRouteInfo();
+
+  if (isMissingRoute) {
+    return <LastTransmission404 requestedPath={requestedPath} />;
+  }
+
+  return <MainGameExperience requestedPath={requestedPath} isMissingRoute={false} />;
+}
+
+function MainGameExperience({
+  requestedPath,
+  isMissingRoute,
+}: {
+  requestedPath: string;
+  isMissingRoute: boolean;
+}) {
   const [phase, setPhase] = useState<GamePhase>(() => (shouldAutostart() ? 'playing' : 'title'));
   const worldStateRef = useRef<HorrorWorldState>(createInitialHorrorState());
   const [hudState, setHudState] = useState<HorrorWorldState>(worldStateRef.current);
