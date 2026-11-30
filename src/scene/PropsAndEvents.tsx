@@ -45,6 +45,18 @@ function FluorescentFixture({
 }) {
   const lightRef = useRef<THREE.PointLight>(null);
   const tubeMatRef = useRef<THREE.MeshStandardMaterial>(null);
+  const reducedMotionRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotionRef.current = mq.matches;
+    const onChange = (e: MediaQueryListEvent) => {
+      reducedMotionRef.current = e.matches;
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
@@ -62,7 +74,7 @@ function FluorescentFixture({
         intensity = 1.6;
         tubeEmissive = 1.4;
       }
-    } else {
+    } else if (!reducedMotionRef.current) {
       const surge = ws.corridorFlickerIntensity;
       const distortion = ws.buildingDistortion;
       const flickerChance = 0.94 - distortion * 0.035 - surge * 0.35;

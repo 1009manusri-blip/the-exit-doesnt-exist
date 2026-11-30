@@ -61,6 +61,19 @@ export function PlayerRig({
   const lastPromptRef = useRef<string | null>(null);
   const lastRoomThemeRef = useRef<string>('corridor');
   const ringIntervalRef = useRef(0);
+  const reducedMotionRef = useRef(false);
+  const touchPosRef = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    reducedMotionRef.current = mq.matches;
+    const onChange = (e: MediaQueryListEvent) => {
+      reducedMotionRef.current = e.matches;
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const onSyncHudRef = useRef(onSyncHud);
   onSyncHudRef.current = onSyncHud;
@@ -285,6 +298,29 @@ export function PlayerRig({
       );
     };
 
+    const onTouchStart = (e: TouchEvent) => {
+      if (phaseRef.current !== 'playing') return;
+      if (worldStateRef.current.activeInspect || worldStateRef.current.phoneUiOpen) return;
+      if (e.touches.length === 1) {
+        touchPosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (phaseRef.current !== 'playing') return;
+      if (worldStateRef.current.activeInspect || worldStateRef.current.phoneUiOpen) return;
+      if (e.touches.length !== 1 || !touchPosRef.current) return;
+      const dx = e.touches[0].clientX - touchPosRef.current.x;
+      const dy = e.touches[0].clientY - touchPosRef.current.y;
+      touchPosRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      yawRef.current -= dx * 0.0052;
+      pitchRef.current = THREE.MathUtils.clamp(pitchRef.current - dy * 0.0042, -1.22, 1.18);
+    };
+
+    const onTouchEnd = () => {
+      touchPosRef.current = null;
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -292,6 +328,9 @@ export function PlayerRig({
     dom.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
+    dom.addEventListener('touchstart', onTouchStart, { passive: true });
+    dom.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
@@ -301,6 +340,9 @@ export function PlayerRig({
       dom.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);
+      dom.removeEventListener('touchstart', onTouchStart);
+      dom.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
     };
   }, [gl, worldStateRef]);
 
@@ -316,12 +358,18 @@ export function PlayerRig({
     const ws = worldStateRef.current;
 
     if (phaseRef.current === 'title') {
+      const motionScale = reducedMotionRef.current ? 0 : 1;
       camera.position.set(
-        PLAYER_SPAWN.x + Math.sin(t * 0.22) * 0.18,
-        PLAYER_SPAWN.y + Math.sin(t * 0.55) * 0.035,
-        PLAYER_SPAWN.z - Math.sin(t * 0.16) * 0.35
+        PLAYER_SPAWN.x + Math.sin(t * 0.22) * 0.18 * motionScale,
+        PLAYER_SPAWN.y + Math.sin(t * 0.55) * 0.035 * motionScale,
+        PLAYER_SPAWN.z - Math.sin(t * 0.16) * 0.35 * motionScale
       );
-      _euler.set(-0.02 + Math.sin(t * 0.3) * 0.015, Math.sin(t * 0.18) * 0.08, 0, 'YXZ');
+      _euler.set(
+        -0.02 + Math.sin(t * 0.3) * 0.015 * motionScale,
+        Math.sin(t * 0.18) * 0.08 * motionScale,
+        0,
+        'YXZ'
+      );
       camera.quaternion.setFromEuler(_euler);
       if (flashLightRef.current) {
         flashLightRef.current.intensity = 2.0;
@@ -485,18 +533,18 @@ export function PlayerRig({
       spatialHorrorAudio.setRoomAmbience(roomTheme);
     }
 
-    // Subtle FOV kick while sprinting
+    // Subtle FOV kick while sprinting (disabled when prefers-reduced-motion is active)
     const perspCam = camera as THREE.PerspectiveCamera;
     if (perspCam.isPerspectiveCamera) {
-      const targetFov = activeSprint ? 68 : 64;
+      const targetFov = activeSprint && !reducedMotionRef.current ? 68 : 64;
       if (Math.abs(perspCam.fov - targetFov) > 0.05) {
         perspCam.fov = THREE.MathUtils.damp(perspCam.fov, targetFov, 7, rawDt);
         perspCam.updateProjectionMatrix();
       }
     }
 
-    // Distance-synced head-bob + camera transform
-    const bobAmp = activeSprint ? 0.045 : 0.03;
+    // Distance-synced head-bob + camera transform (head-bob disabled for prefers-reduced-motion)
+    const bobAmp = reducedMotionRef.current ? 0 : activeSprint ? 0.045 : 0.03;
     const bobY = Math.sin(bobPhaseRef.current * 2) * bobAmp;
     const bobX = Math.cos(bobPhaseRef.current) * (bobAmp * 0.55);
     camera.position.set(

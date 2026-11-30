@@ -6,14 +6,15 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: '/',
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Copies src/assets into dist/ and duplicates dist/index.html to dist/404.html
+      // so root-relative URLs and custom HTTP 404 routes (/the-last-door, etc.)
+      // always serve the full interactive horror experience on Vercel/Netlify/Node.
       {
-        name: 'copy-unbundled-src-assets',
+        name: 'copy-unbundled-src-assets-and-404',
         apply: 'build',
         closeBundle(error?: Error): void {
           if (error) {
@@ -24,6 +25,11 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const distIndex = path.join(distDir, 'index.html');
+          const dist404 = path.join(distDir, '404.html');
+          if (fs.existsSync(distIndex)) {
+            fs.copyFileSync(distIndex, dist404);
           }
         },
       },

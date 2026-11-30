@@ -21,7 +21,17 @@ function shouldAutostart(): boolean {
   return new URLSearchParams(window.location.search).get('autostart') === '1';
 }
 
+function getRequestedRouteInfo(): { pathname: string; isMissingRoute: boolean } {
+  if (typeof window === 'undefined') {
+    return { pathname: '/', isMissingRoute: false };
+  }
+  const pathname = window.location.pathname || '/';
+  const isMissingRoute = pathname !== '/' && pathname !== '/index.html';
+  return { pathname, isMissingRoute };
+}
+
 export default function App() {
+  const { pathname: requestedPath, isMissingRoute } = getRequestedRouteInfo();
   const [phase, setPhase] = useState<GamePhase>(() => (shouldAutostart() ? 'playing' : 'title'));
   const worldStateRef = useRef<HorrorWorldState>(createInitialHorrorState());
   const [hudState, setHudState] = useState<HorrorWorldState>(worldStateRef.current);
@@ -202,6 +212,15 @@ export default function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (phase === 'title' && (e.code === 'Enter' || e.code === 'Space')) {
+        const active = document.activeElement;
+        if (
+          active &&
+          (active.tagName === 'A' ||
+            (active.tagName === 'BUTTON' && active.getAttribute('data-start') !== 'true') ||
+            active.tagName === 'INPUT')
+        ) {
+          return;
+        }
         e.preventDefault();
         startExperience();
       } else if (phase === 'paused' && (e.code === 'Escape' || e.code === 'KeyP')) {
@@ -235,6 +254,8 @@ export default function App() {
         volume={volume}
         isPointerLocked={isPointerLocked}
         popupBlocked={popupBlocked}
+        requestedPath={requestedPath}
+        isMissingRoute={isMissingRoute}
         onStart={startExperience}
         onResume={handleResume}
         onRestart={handleRestart}

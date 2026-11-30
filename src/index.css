@@ -43,3 +43,28 @@
     );
   background-size: 6px 6px, 100% 3px;
 }
+
+/* Always preserve clearly visible keyboard focus outlines */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid #d95353;
+  outline-offset: 2px;
+}
+
+/* Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .film-grain-overlay {
+    opacity: 0.02;
+  }
+}
+
